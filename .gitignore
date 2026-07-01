@@ -1,0 +1,56 @@
+# ===== Keil μVision5 build artifacts =====
+*.o
+*.d
+*.crf
+*.iex
+*.lst
+*.lnp
+*.htm
+*.map
+*.axf
+*.hex
+*.bin
+*.elf
+*.tra
+*.dep
+*.bak
+*.ddk
+*.edk
+*.mpf
+*.mpj
+*.obj
+*.omf
+*.plg
+*.rpt
+*.tmp
+*.__i
+*.sct
+*.ini
+*.dbgconf
+*.scvd
+*.dbgconfx
+
+# Build output directories
+**/Objects/
+**/Listings/
+**/DebugConfig/
+**/RTE/
+
+# ===== Keil per-user GUI / option state =====
+*.uvguix.*
+*.uvoptx
+*.uvopt
+*.uvgui.*
+*.uvoptx.bak
+
+# J-Link settings (per-machine)
+*.JLink
+JLinkSettings.ini
+
+# ===== Editors / OS =====
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+desktop.ini
+.DS_Store

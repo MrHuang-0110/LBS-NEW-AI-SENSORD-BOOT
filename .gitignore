@@ -35,6 +35,7 @@
 **/Listings/
 **/DebugConfig/
 **/RTE/
+**/hal_template/
 
 # ===== Keil per-user GUI / option state =====
 *.uvguix.*

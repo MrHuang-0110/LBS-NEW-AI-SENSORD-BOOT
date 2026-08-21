@@ -32,7 +32,7 @@ footer = re.sub(r'<RTE>.*?</RTE>', lambda m: g_rte, footer, flags=re.S)
 INC_HK32 = r'..\Core;..\Board;..\HK32\Lib\inc;..\HK32\CMSIS\CM0\Core;..\HK32\CMSIS\CM0;..\HK32\CMSIS\HK32F030M\Include;..\HK32\CMSIS\HK32F030M\Source'
 INC_G0   = r'..\Core;..\Board;..\STM32G0\Inc;..\STM32G0\Drivers\STM32G0xx_HAL_Driver\Inc;..\STM32G0\Drivers\STM32G0xx_HAL_Driver\Inc\Legacy;..\STM32G0\Drivers\CMSIS\Device\ST\STM32G0xx\Include;..\STM32G0\Drivers\CMSIS\Include'
 
-FROMELF = r'D:\MDK\ARM\ARMCLANG\bin\fromelf.exe --bin -o .\Objects\{name}.bin .\Objects\{name}.axf'
+FROMELF = r'D:\MDK\ARM\ARMCLANG\bin\fromelf.exe --bin -o .\{outdir}\{name}.bin .\{outdir}\{name}.axf'
 
 # ---------------- file groups ----------------
 def fe(fname, ftype, path):
@@ -99,36 +99,45 @@ GROUPS_G0 = (
 )
 
 # ---------------- target builder ----------------
-def build_target(tpl, name, outname, define, incpath, groups):
+# Each board gets its OWN output directory (e.g. .\Objects_STM32_Gray\) so that
+# incremental builds of different boards never reuse/overwrite each other's .o
+# files (verified: with a shared .\Objects\, building Gray then GrayV2 could
+# link the wrong stm32g0_usart.o into the second board's firmware).
+def build_target(tpl, name, outname, define, incpath, groups, device=None):
     t = tpl
+    outdir = 'Objects_' + name
     t = re.sub(r'<TargetName>.*?</TargetName>', '<TargetName>%s</TargetName>' % name, t, count=1)
     t = re.sub(r'<OutputName>.*?</OutputName>', '<OutputName>%s</OutputName>' % outname, t, count=1)
-    t = re.sub(r'<OutputDirectory>.*?</OutputDirectory>', lambda m: '<OutputDirectory>.\\Objects\\</OutputDirectory>', t, count=1)
+    t = re.sub(r'<OutputDirectory>.*?</OutputDirectory>', lambda m: '<OutputDirectory>.\\%s\\</OutputDirectory>' % outdir, t, count=1)
     t = re.sub(r'<Define>.*?</Define>', '<Define>%s</Define>' % define, t)
     t = re.sub(r'<IncludePath>.*?</IncludePath>', lambda m: '<IncludePath>%s</IncludePath>' % incpath, t)
+    if device:
+        t = re.sub(r'<Device>.*?</Device>', '<Device>%s</Device>' % device, t, count=1)
+        t = re.sub(r'\$\$Device:[^$]*\$', '$$Device:%s$' % device, t)
     t = re.sub(r'<Groups>.*?</Groups>', lambda m: '<Groups>\n' + groups + '    </Groups>', t, flags=re.S)
     # enable the fromelf --bin conversion only in the AFTER-BUILD block
     am = re.search(r'<AfterMake>.*?</AfterMake>', t, re.S)
     if am:
         am_new = re.sub(r'<RunUserProg1>\d+</RunUserProg1>', '<RunUserProg1>1</RunUserProg1>', am.group(0), count=1)
         am_new = re.sub(r'<UserProg1Name>.*?</UserProg1Name>',
-                        lambda m: '<UserProg1Name>%s</UserProg1Name>' % FROMELF.format(name=outname),
+                        lambda m: '<UserProg1Name>%s</UserProg1Name>' % FROMELF.format(name=outname, outdir=outdir),
                         am_new, count=1)
         t = t.replace(am.group(0), am_new)
     return t
 
 HK32_TARGETS = [
-    ('HK32_Color',      'Boot_Color',      'HK32F030M,HK32F030MF4P6,BOARD_COLOR'),
-    ('HK32_Motor',      'Boot_Motor',      'HK32F030M,HK32F030MF4P6,BOARD_MOTOR'),
-    ('HK32_SmallMotor', 'Boot_SmallMotor', 'HK32F030M,HK32F030MF4P6,BOARD_SMALLMOTOR'),
+    ('HK32_Color',      'Boot_Color',      'HK32F030M,HK32F030MF4P6,BOARD_COLOR',      None),
+    ('HK32_Motor',      'Boot_Motor',      'HK32F030M,HK32F030MF4P6,BOARD_MOTOR',      None),
+    ('HK32_SmallMotor', 'Boot_SmallMotor', 'HK32F030M,HK32F030MF4P6,BOARD_SMALLMOTOR', None),
 ]
 G0_TARGETS = [
-    ('STM32_Gray',  'Boot_Gray',  'USE_HAL_DRIVER,STM32G030xx,BOARD_GRAY'),
-    ('STM32_GrayV2','Boot_GrayV2','USE_HAL_DRIVER,STM32G030xx,BOARD_GRAYV2'),
+    # device: Gray (V1) = STM32G030F6Px (TSSOP20); GrayV2 (V2) = STM32G030K6Tx (LQFP32)
+    ('STM32_Gray',   'Boot_Gray',   'USE_HAL_DRIVER,STM32G030xx,BOARD_GRAY',   'STM32G030F6Px'),
+    ('STM32_GrayV2', 'Boot_GrayV2', 'USE_HAL_DRIVER,STM32G030xx,BOARD_GRAYV2', 'STM32G030K6Tx'),
 ]
 
-hk = [build_target(m_tpl, *t, INC_HK32, GROUPS_HK32) for t in HK32_TARGETS]
-g0 = [build_target(g_tpl, *t, INC_G0, GROUPS_G0) for t in G0_TARGETS]
+hk = [build_target(m_tpl, name, outname, define, INC_HK32, GROUPS_HK32, device) for name, outname, define, device in HK32_TARGETS]
+g0 = [build_target(g_tpl, name, outname, define, INC_G0, GROUPS_G0, device) for name, outname, define, device in G0_TARGETS]
 
 # UV4's parser is indentation sensitive between targets (as written by Keil):
 # indent every line of each target block by 4 spaces, targets separated by a blank line
@@ -148,8 +157,8 @@ def write_project(path, target_blocks):
     content = header + '<Targets>\n' + '\n\n'.join(indent_block(t) for t in target_blocks) + '\n  </Targets>\n' + footer
     open(path, 'w', encoding='utf-8', newline='').write(content)
 
-for t, (name, outname, define) in zip(hk, HK32_TARGETS):
+for t, (name, outname, define, device) in zip(hk, HK32_TARGETS):
     write_project('%s/Boot_All/MDK-ARM/%s.uvprojx' % (ROOT, name), [t])
-for t, (name, outname, define) in zip(g0, G0_TARGETS):
+for t, (name, outname, define, device) in zip(g0, G0_TARGETS):
     write_project('%s/Boot_All/MDK-ARM/%s.uvprojx' % (ROOT, name), [t])
-print('written single-target projects:', [n for n, _, _ in HK32_TARGETS] + [n for n, _, _ in G0_TARGETS])
+print('written single-target projects:', [n for n, _, _, _ in HK32_TARGETS] + [n for n, _, _, _ in G0_TARGETS])

@@ -73,6 +73,8 @@ void HAL_UART_MspInit(UART_HandleTypeDef* uartHandle)
     /* USART1 clock enable */
     __HAL_RCC_USART1_CLK_ENABLE();
 
+#if defined(BOARD_GRAY)
+    /* Gray (V1): USART1 on PB6(TX)/PB7(RX), AF0 - matches DEV_Boot_Gray / hal_template.ioc */
     __HAL_RCC_GPIOB_CLK_ENABLE();
     /**USART1 GPIO Configuration
     PB7     ------> USART1_RX
@@ -84,6 +86,22 @@ void HAL_UART_MspInit(UART_HandleTypeDef* uartHandle)
     GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
     GPIO_InitStruct.Alternate = GPIO_AF0_USART1;
     HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+#elif defined(BOARD_GRAYV2)
+    /* GrayV2 (V2): USART1 on PA9(RX)/PA10(TX), AF1 - matches DEV_Boot_GrayV2 */
+    __HAL_RCC_GPIOA_CLK_ENABLE();
+    /**USART1 GPIO Configuration
+    PA9     ------> USART1_RX
+    PA10     ------> USART1_TX
+    */
+    GPIO_InitStruct.Pin = GPIO_PIN_9|GPIO_PIN_10;
+    GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
+    GPIO_InitStruct.Pull = GPIO_NOPULL;
+    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+    GPIO_InitStruct.Alternate = GPIO_AF1_USART1;
+    HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
+#else
+    #error stm32g0_usart.c: define BOARD_GRAY or BOARD_GRAYV2
+#endif
 
   /* USER CODE BEGIN USART1_MspInit 1 */
     HAL_NVIC_SetPriority(USART1_IRQn, 0, 0);
@@ -106,11 +124,19 @@ void HAL_UART_MspDeInit(UART_HandleTypeDef* uartHandle)
     /* Peripheral clock disable */
     __HAL_RCC_USART1_CLK_DISABLE();
 
+#if defined(BOARD_GRAY)
     /**USART1 GPIO Configuration
     PB7     ------> USART1_RX
     PB6     ------> USART1_TX
     */
     HAL_GPIO_DeInit(GPIOB, GPIO_PIN_7|GPIO_PIN_6);
+#elif defined(BOARD_GRAYV2)
+    /**USART1 GPIO Configuration
+    PA9     ------> USART1_RX
+    PA10    ------> USART1_TX
+    */
+    HAL_GPIO_DeInit(GPIOA, GPIO_PIN_9|GPIO_PIN_10);
+#endif
 
   /* USER CODE BEGIN USART1_MspDeInit 1 */
 
@@ -134,7 +160,7 @@ void SendCOMdata(uint8_t id,char *data,uint8_t len,uint8_t Index)
 	memset(SendCOMdataBufer,0,sizeof(SendCOMdataBufer));
 
 	SendCOMdataBufer[0] = 0x5A;
-	SendCOMdataBufer[1] = 0xA9;
+	SendCOMdataBufer[1] = USER_ObjectID;
 	SendCOMdataBufer[2] = id;
 	SendCOMdataBufer[3] = len;
 	SendCOMdataBufer[4] = Index;

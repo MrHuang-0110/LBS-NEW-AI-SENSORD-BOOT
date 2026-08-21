@@ -24,7 +24,7 @@ Layout: Type A = `Source/` + `HARDWARE/LB_*` + `Project/`; Type B = `Src/` + `In
 - **Architecture:** shared, board-agnostic flow in `Core/` (`boot_main.c` + `board.h` abstraction + `boot_config.h` macros + `LB_Queue`/`LB_AnalysisProtocol`) calls into a board layer:
   - HK32 family → `Board/board_hk32.c` + `hk32_usart.c` / `hk32_flash.c` / `hk32_delay.c` / `hk32_it.c` (includes `Board/hk32_board.h`; vendor lib under `HK32/`, incl. the project-private `hk32f030m_conf.h`).
   - STM32G0 family → `Board/board_stm32g0.c` + `stm32g0_usart.c` / `stm32g0_flash.c` (CubeMX-style `gpio.c`/`tim.c`/`adc.c`/`stm32g0xx_it.c`/`stm32g0xx_hal_msp.c` stay under `STM32G0/Src/`; HAL under `STM32G0/Drivers/`).
-- `Core/boot_config.h` is where SourcID/addresses are macro-selected (`APP_BASE_ADDR`, `APP_VERSION_ADDR`, `BOARD_SOURCE_ID`). SourcID: Color=`0xA2`, Motor=`0xA1`, SmallMotor=`0xA6`.
+- `Core/boot_config.h` is where SourcID/addresses are macro-selected (`APP_BASE_ADDR`, `APP_VERSION_ADDR`, `BOARD_SOURCE_ID`). SourcID: Color=`0xA2`, Motor=`0xA1`, SmallMotor=`0xA6`; the G0 `BOARD_SOURCE_ID=0x97` is only a placeholder — real G0 reply byte[1] is per-board `USER_ObjectID` in `LB_AnalysisProtocol.h`: Gray=`0xA9`, GrayV2=`0xB0`.
 - **When adding a board:** add the `BOARD_xxx` branch in `boot_config.h`, a target entry in `Boot_All/tools/gen_boot_all_uvprojx.py`, then re-run it (regenerates the per-board projects).
 - Verification: `Boot_All/tools/_test_single_targets.py` builds every per-board project with Keil's `UV4.exe` (D:\MDK). All 5 currently compile 0 errors / 0 warnings.
 
@@ -40,5 +40,6 @@ Layout: Type A = `Source/` + `HARDWARE/LB_*` + `Project/`; Type B = `Src/` + `In
 
 - **Soft reset** (`RCC_FLAG_SFTRST`) forces the bootloader into IAP mode (erases version marker); a valid version half-word at the version slot makes it jump straight to the app. To force IAP for development, trigger a soft reset or erase the version slot.
 - The upgrade protocol CRC is a **sum-mod-256**, not a real CRC.
-- `Gray` vs `GrayV2` differ only by a dead `HAL_Delay(5)` — their binaries are byte-identical; `Motor` vs `SmallMotor` differ only by SourcID byte.
+- `Gray` vs `GrayV2` differ only by the reply ObjectID byte (`0xA9` vs `0xB0`); the legacy `HAL_Delay(5)` difference is dead code and optimized away. `Motor` vs `SmallMotor` differ only by SourcID byte.
 - No tests, no linters, no CI. Verification: build in Keil (or `tools/_test_single_targets.py` with Keil's `UV4.exe` on `D:\MDK`), flash over SWD.
+- Repo-root leftovers (`hal_template/`, `Listings/`, `Obj/`, `Objects/`, `RTE/`, `DebugConfig/`, `*.lst`) are ignored Keil build debris — don't touch or commit them; `*.uvoptx`/`*.uvguix.*` are covered by `.gitignore` too.

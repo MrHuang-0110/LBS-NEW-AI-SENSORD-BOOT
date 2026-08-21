@@ -7,7 +7,14 @@
 #define RX_MAX_SIZE 128
 
 #define USER_SourceID 0x97
-#define USER_ObjectID 0xA1
+/* Reply-frame byte[1] differs per G0 board: legacy Gray used 0xA9, GrayV2 used 0xB0 */
+#if defined(BOARD_GRAY)
+  #define USER_ObjectID 0xA9
+#elif defined(BOARD_GRAYV2)
+  #define USER_ObjectID 0xB0
+#else
+  #define USER_ObjectID 0xB0   /* not used by HK32 boards */
+#endif
 
 typedef struct
 {

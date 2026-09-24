@@ -10,10 +10,10 @@ Projects fall into **two architectural families**:
 
 | Family | Projects | MCU | Vendor lib | App flash base | Version addr | Layout |
 |--------|----------|-----|-----------|----------------|--------------|--------|
-| **Type A** | `DEV_Boot_Color`, `DEV_Boot_Motor`, `DEV_Boot_MotorV2`, `DEV_Boot_SmallMotor` | HK32F030MF4 (Cortex-M0) | HK32F030M StdPeriph-style lib | `0x08002000` | `0x08001900` | `Source/` + `HARDWARE/LB_*` + `Project/` |
+| **Type A** | `DEV_Boot_Color`, `DEV_Boot_Motor`, `DEV_Boot_MotorV2`, `DEV_Boot_SmallMotor`, `DEV_Boot_MagneticSensor` | HK32F030MF4 (Cortex-M0) | HK32F030M StdPeriph-style lib | `0x08002000` | `0x08001900` | `Source/` + `HARDWARE/LB_*` + `Project/` |
 | **Type B** | `DEV_Boot_Gray`, `DEV_Boot_GrayV2` | STM32G030 (Cortex-M0+) | STM32G0xx HAL | `0x08003800` | `0x08007900` | `Src/` + `Inc/` + `Middle/` + `MDK-ARM/` |
 
-`GrayV2` differs from `Gray` only by a single `HAL_Delay(5)` removal in the main loop. `MotorV2` is byte-identical to `Motor` except for `SourcID` (0xA8 vs 0xA1). When changing bootloader logic, **apply the same edit to all sibling projects in the family** unless the board truly differs.
+`GrayV2` differs from `Gray` only by a single `HAL_Delay(5)` removal in the main loop. `MotorV2` is byte-identical to `Motor` except for `SourcID` (0xA8 vs 0xA1); `MagneticSensor` is likewise byte-identical to `Motor` except for `SourcID` (0xE0 vs 0xA1). When changing bootloader logic, **apply the same edit to all sibling projects in the family** unless the board truly differs.
 
 ## Build / flash
 
@@ -54,7 +54,7 @@ Frame layout (`LB_AnalysisProtocol.h`, identical across families):
 - Start byte `0x5A`, end byte `0xA5`. `Length` is the data-field length; total frame length is `Length + 7`.
 - CRC is a **sum-mod-256** of all bytes between start and end (low 8 bits) — see `__GetCRC`. Not a CRC16/polynomial despite the name.
 - `ReceiveDataBufer()` is the byte-level state machine fed from the USART RX ISR: it synchronizes on `0x5A`, captures `Length` at byte 4, and raises `DownLoadAnalysis.rxFlag` once a full `Length+7` frame ending in `0xA5` is in the queue. `ParsIngFrame()` then dequeues and validates.
-- Each board has a unique `SourcID` (Type A, in `bsp.h`): Color=`0xA2`, Motor=`0xA1`, MotorV2=`0xA8`, SmallMotor=`0xA6`. `USER_SourceID=0x97`/`USER_ObjectID=0xA1` are the host-side counterpart IDs. Replies are sent with the board's own `SourcID` via `COMXAnalysisProtocolSend` (Type A) / `SendCOMdata` (Type B).
+- Each board has a unique `SourcID` (Type A, in `bsp.h`): Color=`0xA2`, Motor=`0xA1`, MotorV2=`0xA8`, SmallMotor=`0xA6`, MagneticSensor=`0xE0`. `USER_SourceID=0x97`/`USER_ObjectID=0xA1` are the host-side counterpart IDs. Replies are sent with the board's own `SourcID` via `COMXAnalysisProtocolSend` (Type A) / `SendCOMdata` (Type B).
 
 ### Flash writing
 
@@ -64,7 +64,7 @@ Frame layout (`LB_AnalysisProtocol.h`, identical across families):
 ## Conventions specific to this codebase
 
 - **Encoding:** Source comments and many string literals are **GBK**, not UTF-8. They appear as mojibake when read as UTF-8. When editing a file, preserve its existing byte encoding — do not re-encode or "fix" garbled comments, and avoid introducing UTF-8 multibyte characters into these files.
-- **Type A `LB_` modules are shared in shape but duplicated per project** (`HARDWARE/LB_FLASH`, `LB_USART`, `LB_Queue`, `LB_AnalysisProtocol`, `LB_Delay`). Edits to a module generally need to be mirrored across the four Type-A projects.
+- **Type A `LB_` modules are shared in shape but duplicated per project** (`HARDWARE/LB_FLASH`, `LB_USART`, `LB_Queue`, `LB_AnalysisProtocol`, `LB_Delay`). Edits to a module generally need to be mirrored across the five Type-A projects.
 - **Type B `Middle/`** plays the same role as Type A `HARDWARE/LB_*` but uses HAL types and lives under `Middle/LB_AnalysisProtocol` and `Middle/STMFLASH`.
 - The `define.h` typedefs (`byte`, `u8int`, `BOOL`, etc.) are `volatile`-qualified — be aware that all values of these types are treated as volatile.
 - `keilkill.bat` and the empty `Doc/Readme.txt` files are placeholders; the real documentation is the code itself.

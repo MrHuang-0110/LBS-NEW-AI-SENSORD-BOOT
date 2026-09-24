@@ -3,16 +3,17 @@
 
 /*
  * Board selection macros - injected by the Keil target "C/C++ Define" field:
- *   HK32 family : BOARD_COLOR / BOARD_MOTOR / BOARD_SMALLMOTOR
+ *   HK32 family : BOARD_COLOR / BOARD_MOTOR / BOARD_SMALLMOTOR / BOARD_MAGNETIC_SENSOR
  *   STM32G0 family : BOARD_GRAY / BOARD_GRAYV2
  */
 
-#if defined(BOARD_COLOR) || defined(BOARD_MOTOR) || defined(BOARD_SMALLMOTOR)
+#if defined(BOARD_COLOR) || defined(BOARD_MOTOR) || defined(BOARD_SMALLMOTOR) || \
+    defined(BOARD_MAGNETIC_SENSOR)
   #define BOARD_FAMILY_HK32      1
 #elif defined(BOARD_GRAY) || defined(BOARD_GRAYV2)
   #define BOARD_FAMILY_STM32G0   1
 #else
-  #error "No board macro defined: BOARD_COLOR / BOARD_MOTOR / BOARD_SMALLMOTOR / BOARD_GRAY / BOARD_GRAYV2"
+  #error "No board macro defined: BOARD_COLOR / BOARD_MOTOR / BOARD_SMALLMOTOR / BOARD_MAGNETIC_SENSOR / BOARD_GRAY / BOARD_GRAYV2"
 #endif
 
 /* ---------- Source ID per board (protocol byte[1]/reply) ---------- */
@@ -22,6 +23,8 @@
   #define BOARD_SOURCE_ID    0xA1
 #elif defined(BOARD_SMALLMOTOR)
   #define BOARD_SOURCE_ID    0xA6
+#elif defined(BOARD_MAGNETIC_SENSOR)
+  #define BOARD_SOURCE_ID    0xE0
 #elif defined(BOARD_FAMILY_STM32G0)
   /* G0 replies use fixed 0xA9|USER_SourceID inside SendCOMdata(); value here is a placeholder */
   #define BOARD_SOURCE_ID    0x97

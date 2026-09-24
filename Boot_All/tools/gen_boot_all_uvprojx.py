@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 """
-One-time generator for Boot_All/MDK-ARM/Boot_All.uvprojx.
-Builds 5 Keil targets from the existing per-board projects:
+One-time generator for Boot_All/MDK-ARM/<Board>.uvprojx (one SINGLE-target
+project per board - see the note at the bottom of this file).
+Builds 6 Keil targets from the existing per-board projects:
   HK32 family (from DEV_Boot_Motor/Project/Project.uvprojx):
-      HK32_Color / HK32_Motor / HK32_SmallMotor
+      HK32_Color / HK32_Motor / HK32_SmallMotor / HK32_MagneticSensor
   STM32G0 family (from DEV_Boot_Gray/MDK-ARM/hal_template.uvprojx):
       STM32_Gray / STM32_GrayV2
 Re-run after adding/removing boards or files.
@@ -13,13 +14,23 @@ import re
 ROOT = 'E:/LBS-NEW-AI-SENSORD-BOOT'
 
 def read(p):
-    return open(ROOT + '/' + p, encoding='utf-8', errors='replace').read()
+    try:
+        with open(ROOT + '/' + p, encoding='utf-8', errors='replace') as fh:
+            return fh.read()
+    except OSError as e:
+        raise SystemExit('cannot read %s: %s' % (p, e))
+
+def find_one(pattern, txt, what):
+    m = re.search(pattern, txt, re.S)
+    if not m:
+        raise SystemExit('pattern not found: %s' % what)
+    return m.group(0)
 
 MOTOR = read('DEV_Boot_Motor/Project/Project.uvprojx')
 GRAY  = read('DEV_Boot_Gray/MDK-ARM/hal_template.uvprojx')
 
-m_tpl = re.search(r'<Target>.*?</Target>', MOTOR, re.S).group(0)
-g_tpl = re.search(r'<Target>.*?</Target>', GRAY,  re.S).group(0)
+m_tpl = find_one(r'<Target>.*?</Target>', MOTOR, 'HK32 <Target> block')
+g_tpl = find_one(r'<Target>.*?</Target>', GRAY,  'G0 <Target> block')
 
 header = MOTOR[:MOTOR.find('<Targets>')]
 footer = MOTOR[MOTOR.find('</Targets>') + len('</Targets>'):]
@@ -126,9 +137,10 @@ def build_target(tpl, name, outname, define, incpath, groups, device=None):
     return t
 
 HK32_TARGETS = [
-    ('HK32_Color',      'Boot_Color',      'HK32F030M,HK32F030MF4P6,BOARD_COLOR',      None),
-    ('HK32_Motor',      'Boot_Motor',      'HK32F030M,HK32F030MF4P6,BOARD_MOTOR',      None),
-    ('HK32_SmallMotor', 'Boot_SmallMotor', 'HK32F030M,HK32F030MF4P6,BOARD_SMALLMOTOR', None),
+    ('HK32_Color',          'Boot_Color',          'HK32F030M,HK32F030MF4P6,BOARD_COLOR',           None),
+    ('HK32_Motor',          'Boot_Motor',          'HK32F030M,HK32F030MF4P6,BOARD_MOTOR',           None),
+    ('HK32_SmallMotor',     'Boot_SmallMotor',     'HK32F030M,HK32F030MF4P6,BOARD_SMALLMOTOR',      None),
+    ('HK32_MagneticSensor', 'Boot_MagneticSensor', 'HK32F030M,HK32F030MF4P6,BOARD_MAGNETIC_SENSOR', None),
 ]
 G0_TARGETS = [
     # device: Gray (V1) = STM32G030F6Px (TSSOP20); GrayV2 (V2) = STM32G030K6Tx (LQFP32)
@@ -155,7 +167,11 @@ targets = '\n\n'.join(indent_block(t) for t in hk + g0)
 # ---- Only per-board SINGLE-TARGET projects are generated.
 def write_project(path, target_blocks):
     content = header + '<Targets>\n' + '\n\n'.join(indent_block(t) for t in target_blocks) + '\n  </Targets>\n' + footer
-    open(path, 'w', encoding='utf-8', newline='').write(content)
+    try:
+        with open(path, 'w', encoding='utf-8', newline='') as fh:
+            fh.write(content)
+    except OSError as e:
+        raise SystemExit('cannot write %s: %s' % (path, e))
 
 for t, (name, outname, define, device) in zip(hk, HK32_TARGETS):
     write_project('%s/Boot_All/MDK-ARM/%s.uvprojx' % (ROOT, name), [t])
